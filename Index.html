@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Corporate Marketing Machine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Midnight Blue -->
+    <!-- Application Structure Plan: A linear, single-page application that guides the user chronologically through the four key phases of corporate marketing: Team Structure, Strategy, Delegation, Execution, and Analysis. This top-down approach is the most intuitive way to understand a complex workflow. A sticky navigation bar allows users to jump to any section, while interactive elements within each section (clickable roles, process steps, and filterable charts) encourage exploration and deeper understanding. This structure was chosen to make a hierarchical and procedural topic accessible and engaging. -->
+    <!-- Visualization & Content Choices: 
+        - Team Hierarchy: Goal: Organize. Method: Interactive HTML/CSS diagram. Interaction: Click on a role to see its description. Justification: Visually represents the team structure and provides immediate access to role details. Library: Vanilla JS.
+        - Strategy Process: Goal: Inform/Organize. Method: Interactive multi-step list. Interaction: Click a step to expand details. Justification: Breaks down a complex process into manageable, sequential parts. Library: Vanilla JS.
+        - Budget Allocation: Goal: Compare proportions. Method: Chart.js Donut Chart. Interaction: Hover for tooltips. Justification: Effectively shows how a budget is typically divided across channels. Library: Chart.js.
+        - Delegation Flow: Goal: Show process. Method: HTML/CSS flowchart. Interaction: Static visual. Justification: Clearly illustrates the handoff from manager to specialist. Method: HTML/Tailwind.
+        - Execution Roles: Goal: Inform. Method: Interactive cards. Interaction: Click to reveal tasks. Justification: Provides a clean way to show the responsibilities of different specialists. Library: Vanilla JS.
+        - Performance Analysis: Goal: Compare/Analyze. Method: Chart.js Bar Chart. Interaction: Buttons filter the displayed data. Justification: Demonstrates how different KPIs are tracked and makes the concept of data analysis interactive and understandable. Library: Chart.js & Vanilla JS.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0c111d;
+            color: #d1d5db;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .sticky-nav {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            backdrop-filter: blur(10px);
+            background-color: rgba(12, 17, 29, 0.85);
+            border-bottom: 1px solid #1f2937;
+        }
+        .active-nav {
+            color: #38bdf8;
+            font-weight: 600;
+            border-bottom: 2px solid #38bdf8;
+        }
+        .inactive-nav {
+            color: #9ca3af;
+            border-bottom: 2px solid transparent;
+        }
+        .section-card {
+            background-color: #1a2233;
+            border: 1px solid #374151;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+        .role-card.active {
+            border-color: #38bdf8;
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(56, 189, 248, 0.1);
+        }
+        .process-step.active .step-content {
+            max-height: 500px;
+            opacity: 1;
+            padding-top: 1rem;
+            padding-bottom: 1rem;
+        }
+        .step-content {
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+            transition: all 0.5s ease-in-out;
+        }
+        .tab.active {
+            background-color: #38bdf8;
+            color: #111827;
+        }
+        .gemini-modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.7);
+            justify-content: center;
+            align-items: center;
+        }
+        .gemini-modal-content {
+            background-color: #1a2233;
+            color: #d1d5db;
+            margin: auto;
+            padding: 24px;
+            border: 1px solid #374151;
+            width: 90%;
+            max-width: 600px;
+            border-radius: 12px;
+            position: relative;
+        }
+        .loader {
+            border: 4px solid #374151;
+            border-radius: 50%;
+            border-top: 4px solid #38bdf8;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header id="header" class="sticky-nav">
+        <nav class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex-shrink-0">
+                    <h1 class="text-xl font-bold text-[#38bdf8]">Marketing Machine</h1>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-4">
+                        <a href="#team" class="nav-link inactive-nav px-3 py-2 rounded-md text-sm font-medium transition-colors duration-300">The Team</a>
+                        <a href="#process" class="nav-link inactive-nav px-3 py-2 rounded-md text-sm font-medium transition-colors duration-300">The Process</a>
+                        <a href="#delegation" class="nav-link inactive-nav px-3 py-2 rounded-md text-sm font-medium transition-colors duration-300">Delegation</a>
+                        <a href="#execution" class="nav-link inactive-nav px-3 py-2 rounded-md text-sm font-medium transition-colors duration-300">Execution</a>
+                        <a href="#analysis" class="nav-link inactive-nav px-3 py-2 rounded-md text-sm font-medium transition-colors duration-300">Analysis</a>
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+        <section id="hero" class="text-center mb-16">
+            <h2 class="text-4xl md:text-5xl font-extrabold tracking-tight text-white">The Corporate <span class="text-[#38bdf8]">Marketing Machine</span></h2>
+            <p class="mt-4 max-w-3xl mx-auto text-lg text-gray-400">Understand how large companies build marketing strategies and manage their teams. This interactive guide breaks down the entire corporate system, from high-level planning to campaign execution and analysis.</p>
+        </section>
+
+        <section id="team" class="mb-16 scroll-mt-20">
+            <div class="text-center mb-12">
+                <h3 class="text-3xl font-bold text-white">The Team: Who's Who in Marketing</h3>
+                <p class="mt-2 text-gray-400 max-w-2xl mx-auto">A successful marketing department is a well-oiled machine with distinct roles and responsibilities. Click on each role to understand its function within the hierarchy.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+                <div class="md:col-span-8 md:col-start-3">
+                    <div class="space-y-6">
+                        <div class="role-card section-card p-4 text-center cursor-pointer" data-role="cmo">
+                            <p class="font-bold text-lg text-[#38bdf8]">Leadership</p>
+                            <p class="text-sm text-gray-400">CMO / VP of Marketing</p>
+                        </div>
+                        <div class="flex justify-center">
+                            <div class="w-px h-8 bg-gray-700"></div>
+                        </div>
+                        <div class="role-card section-card p-4 text-center cursor-pointer" data-role="director">
+                            <p class="font-bold text-lg text-gray-300">Director Level</p>
+                            <p class="text-sm text-gray-400">Marketing Director</p>
+                        </div>
+                        <div class="flex justify-center">
+                            <div class="w-px h-8 bg-gray-700"></div>
+                        </div>
+                        <div class="role-card section-card p-4 text-center cursor-pointer" data-role="manager">
+                            <p class="font-bold text-lg text-gray-300">Manager Level (The Hub)</p>
+                            <p class="text-sm text-gray-400">Marketing Manager</p>
+                        </div>
+                         <div class="flex justify-center">
+                            <div class="w-px h-8 bg-gray-700"></div>
+                        </div>
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div class="role-card section-card p-3 text-center cursor-pointer" data-role="specialist">
+                                <p class="font-semibold text-gray-400">Specialist</p>
+                                <p class="text-xs text-gray-500">SEO / PPC</p>
+                            </div>
+                            <div class="role-card section-card p-3 text-center cursor-pointer" data-role="specialist">
+                                <p class="font-semibold text-gray-400">Specialist</p>
+                                <p class="text-xs text-gray-500">Content</p>
+                            </div>
+                            <div class="role-card section-card p-3 text-center cursor-pointer" data-role="specialist">
+                                <p class="font-semibold text-gray-400">Specialist</p>
+                                <p class="text-xs text-gray-500">Social Media</p>
+                            </div>
+                            <div class="role-card section-card p-3 text-center cursor-pointer" data-role="specialist">
+                                <p class="font-semibold text-gray-400">Specialist</p>
+                                <p class="text-xs text-gray-500">Email</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="md:col-span-4 md:col-start-5 mt-8 md:mt-0">
+                     <div id="role-details" class="section-card p-6 min-h-[200px] sticky top-24">
+                        <h4 class="font-bold text-lg text-white mb-2" id="role-title">Select a Role</h4>
+                        <p class="text-gray-400" id="role-description">Click on a role card to see detailed responsibilities and how they fit into the overall structure.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="process" class="mb-16 scroll-mt-20">
+            <div class="text-center mb-12">
+                <h3 class="text-3xl font-bold text-white">The Process: 4 Phases of a Campaign</h3>
+                 <p class="mt-2 text-gray-400 max-w-2xl mx-auto">Effective marketing follows a structured, cyclical process. This section breaks down the entire journey from a high-level idea into a measurable, results-driven campaign.</p>
+            </div>
+            <div class="section-card p-6 md:p-8">
+                <h4 class="text-2xl font-bold text-center text-[#38bdf8] mb-8">Phase 1: Strategy & Planning (The Blueprint)</h4>
+                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+                     <div>
+                         <p class="text-gray-400 mb-6">Before any work begins, a solid strategy is essential. This foundational phase involves deep analysis and clear goal-setting to ensure the campaign is targeted, measurable, and aligned with business objectives. Click each step to learn more.</p>
+                         <div id="process-steps" class="space-y-3">
+                            <div class="process-step border-b border-gray-700 pb-3 cursor-pointer" data-step="1">
+                                <div class="flex justify-between items-center">
+                                    <h5 class="font-semibold text-gray-300">1. Situational & Competitive Analysis</h5>
+                                    <span class="text-[#38bdf8] transition-transform transform">▼</span>
+                                </div>
+                                <div class="step-content text-gray-400 text-sm">A SWOT (Strengths, Weaknesses, Opportunities, Threats) analysis is performed to understand the company's position. Competitors' strategies are analyzed to find gaps and opportunities in the market.</div>
+                            </div>
+                             <div class="process-step border-b border-gray-700 pb-3 cursor-pointer" data-step="2">
+                                <div class="flex justify-between items-center">
+                                    <h5 class="font-semibold text-gray-300">2. Define SMART Objectives</h5>
+                                    <span class="text-[#38bdf8] transition-transform transform">▼</span>
+                                </div>
+                                <div class="step-content text-gray-400 text-sm">Goals must be Specific, Measurable, Achievable, Relevant, and Time-bound. For example: "Increase organic website leads by 20% in Q4". This provides clarity and a benchmark for success.</div>
+                            </div>
+                            <div class="process-step border-b border-gray-700 pb-3 cursor-pointer" data-step="3">
+                                <div class="flex justify-between items-center">
+                                    <h5 class="font-semibold text-gray-300">3. Identify Target Audience</h5>
+                                    <span class="text-[#38bdf8] transition-transform transform">▼</span>
+                                </div>
+                                <div class="step-content text-gray-400 text-sm">Detailed "buyer personas" are created based on demographics, behaviors, and motivations. This ensures all marketing messages are highly relevant to the people they aim to reach.</div>
+                            </div>
+                            <div class="process-step border-b border-gray-700 pb-3 cursor-pointer" data-step="4">
+                                <div class="flex justify-between items-center">
+                                    <h5 class="font-semibold text-gray-300">4. Select Channels & Allocate Budget</h5>
+                                    <span class="text-[#38bdf8] transition-transform transform">▼</span>
+                                </div>
+                                <div class="step-content text-gray-400 text-sm">Based on where the target audience spends their time, the team chooses the right marketing channels (e.g., Google Ads, social media, email). A budget is then carefully allocated across these channels to maximize return on investment.</div>
+                            </div>
+                            <div class="process-step pb-3 cursor-pointer" data-step="5">
+                                <div class="flex justify-between items-center">
+                                    <h5 class="font-semibold text-gray-300">5. Define Key Performance Indicators (KPIs)</h5>
+                                    <span class="text-[#38bdf8] transition-transform transform">▼</span>
+                                </div>
+                                <div class="step-content text-gray-400 text-sm">Specific metrics are chosen to measure the success of the SMART objectives. These could include Cost Per Lead (CPL), Conversion Rate, or Return On Ad Spend (ROAS).</div>
+                            </div>
+                         </div>
+                     </div>
+                     <div class="mt-8 lg:mt-0">
+                         <h5 class="text-center font-semibold mb-4 text-gray-300">Typical Digital Marketing Budget Allocation</h5>
+                         <div class="chart-container">
+                             <canvas id="budgetChart"></canvas>
+                         </div>
+                     </div>
+                 </div>
+                 <div class="mt-12 border-t border-gray-700 pt-8">
+                    <h4 class="text-xl font-bold text-center text-[#38bdf8] mb-4">✨ AI-Powered Strategy Assistant</h4>
+                    <p class="text-center text-gray-400 max-w-2xl mx-auto mb-6">Stuck for ideas? Describe your product and target audience, and let Gemini brainstorm some campaign strategies for you.</p>
+                    <div class="max-w-xl mx-auto space-y-4">
+                        <input id="product-input" type="text" placeholder="e.g., a new sustainable coffee brand" class="w-full p-3 bg-gray-900 border border-gray-600 rounded-md focus:ring-2 focus:ring-[#38bdf8] focus:border-transparent placeholder-gray-500">
+                        <input id="audience-input" type="text" placeholder="e.g., eco-conscious millennials in urban areas" class="w-full p-3 bg-gray-900 border border-gray-600 rounded-md focus:ring-2 focus:ring-[#38bdf8] focus:border-transparent placeholder-gray-500">
+                        <button id="generate-strategy-btn" class="w-full bg-[#0ea5e9] text-white font-bold py-3 px-4 rounded-md hover:bg-[#0284c7] transition-colors">✨ Generate Campaign Ideas</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="delegation" class="mb-16 scroll-mt-20">
+            <div class="text-center mb-12">
+                <h3 class="text-3xl font-bold text-white">Phase 2: Delegation & Briefing (The Handoff)</h3>
+                <p class="mt-2 text-gray-400 max-w-2xl mx-auto">A great strategy is useless without clear execution. The Marketing Manager acts as a bridge, translating the high-level plan into concrete, actionable tasks for the specialist teams.</p>
+            </div>
+            <div class="section-card p-6 md:p-8">
+                 <div class="flex flex-col md:flex-row items-center justify-center space-y-6 md:space-y-0 md:space-x-6 text-center">
+                    <div class="p-6 bg-gray-800 rounded-lg border border-gray-700">
+                        <p class="text-2xl mb-2">📋</p>
+                        <h4 class="font-bold text-lg text-white">Strategic Plan</h4>
+                        <p class="text-sm text-gray-400">The approved campaign blueprint.</p>
+                    </div>
+                    <div class="text-3xl text-[#38bdf8] font-thin">→</div>
+                     <div class="p-6 bg-[#112c3f] rounded-lg border border-[#38bdf8]/50">
+                        <p class="text-2xl mb-2">🧑‍💼</p>
+                        <h4 class="font-bold text-lg text-[#38bdf8]">Marketing Manager</h4>
+                        <p class="text-sm text-gray-400">Analyzes plan, creates detailed briefs, and assigns tasks.</p>
+                    </div>
+                     <div class="text-3xl text-[#38bdf8] font-thin">→</div>
+                     <div class="grid grid-cols-2 gap-4">
+                        <div class="p-4 bg-gray-800 rounded-lg border border-gray-700">
+                             <p class="text-2xl mb-1">📝</p>
+                             <h5 class="font-semibold text-gray-300">Content Team</h5>
+                        </div>
+                        <div class="p-4 bg-gray-800 rounded-lg border border-gray-700">
+                             <p class="text-2xl mb-1">📈</p>
+                             <h5 class="font-semibold text-gray-300">SEO/PPC Team</h5>
+                        </div>
+                        <div class="p-4 bg-gray-800 rounded-lg border border-gray-700">
+                             <p class="text-2xl mb-1">📱</p>
+                             <h5 class="font-semibold text-gray-300">Social Team</h5>
+                        </div>
+                        <div class="p-4 bg-gray-800 rounded-lg border border-gray-700">
+                             <p class="text-2xl mb-1">✉️</p>
+                             <h5 class="font-semibold text-gray-300">Email Team</h5>
+                        </div>
+                     </div>
+                 </div>
+                 <div class="mt-8 bg-sky-900/50 border-l-4 border-sky-500 p-4 rounded-r-lg">
+                    <p class="text-sky-300"><span class="font-bold">The Key Tool:</span> The Creative Brief. This document is crucial. It gives each specialist everything they need: goals, target audience, key messages, deliverables, and deadlines, ensuring everyone works towards the same objective.</p>
+                </div>
+                <div class="mt-12 border-t border-gray-700 pt-8">
+                    <h4 class="text-xl font-bold text-center text-[#38bdf8] mb-4">✨ AI-Powered Brief Generator</h4>
+                    <p class="text-center text-gray-400 max-w-2xl mx-auto mb-6">Quickly generate a creative brief for your team. Just provide the main campaign goal and the target role.</p>
+                    <div class="max-w-xl mx-auto space-y-4">
+                        <input id="brief-goal-input" type="text" placeholder="Campaign Goal: e.g., Launch our new coffee and get 500 sign-ups" class="w-full p-3 bg-gray-900 border border-gray-600 rounded-md focus:ring-2 focus:ring-[#38bdf8] focus:border-transparent placeholder-gray-500">
+                        <select id="brief-role-select" class="w-full p-3 bg-gray-900 border border-gray-600 rounded-md focus:ring-2 focus:ring-[#38bdf8] focus:border-transparent">
+                            <option value="Content Creator">For Content Creator</option>
+                            <option value="Social Media Executive">For Social Media Executive</option>
+                            <option value="PPC Specialist">For PPC Specialist</option>
+                        </select>
+                        <button id="generate-brief-btn" class="w-full bg-[#0ea5e9] text-white font-bold py-3 px-4 rounded-md hover:bg-[#0284c7] transition-colors">✨ Generate Creative Brief</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="execution" class="mb-16 scroll-mt-20">
+             <div class="text-center mb-12">
+                <h3 class="text-3xl font-bold text-white">Phase 3: Execution (Getting It Done)</h3>
+                <p class="mt-2 text-gray-400 max-w-2xl mx-auto">This is where the plan comes to life. Specialists use their expertise to execute their assigned tasks, collaborating to create a cohesive campaign. Click on each role to see their typical tasks.</p>
+            </div>
+            <div id="execution-tabs" class="mb-6 flex flex-wrap justify-center gap-2">
+                 <button class="tab active px-4 py-2 text-sm font-semibold rounded-full transition" data-role="seo">SEO & PPC Specialist</button>
+                 <button class="tab px-4 py-2 text-sm font-semibold rounded-full transition bg-gray-800 text-gray-300" data-role="content">Content Creator</button>
+                 <button class="tab px-4 py-2 text-sm font-semibold rounded-full transition bg-gray-800 text-gray-300" data-role="social">Social Media Executive</button>
+            </div>
+            <div class="section-card p-6 md:p-8">
+                <div id="execution-content">
+                </div>
+                 <div class="mt-8 text-center">
+                    <button id="generate-tasks-btn" class="bg-gray-700 text-gray-200 font-semibold py-2 px-5 rounded-md hover:bg-gray-600 transition-colors">✨ Suggest More Tasks</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="analysis" class="scroll-mt-20">
+             <div class="text-center mb-12">
+                <h3 class="text-3xl font-bold text-white">Phase 4: Analysis & Reporting (Learning & Iterating)</h3>
+                <p class="mt-2 text-gray-400 max-w-2xl mx-auto">A campaign's conclusion is also its beginning. Data is collected and analyzed to measure success against the initial goals. These insights fuel optimizations and inform future strategies, creating a cycle of continuous improvement.</p>
+            </div>
+            <div class="section-card p-6 md:p-8">
+                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+                    <div>
+                        <h4 class="text-xl font-bold text-white mb-4">Measuring What Matters</h4>
+                        <p class="text-gray-400 mb-6">The team tracks the KPIs defined in the strategy phase. By analyzing this data, managers can determine the campaign's Return on Investment (ROI) and identify the most effective tactics. Use the buttons to explore common KPIs.</p>
+                        <div id="kpi-buttons" class="flex flex-wrap gap-3 mb-4">
+                             <button class="kpi-btn bg-[#38bdf8] text-gray-900 px-4 py-2 rounded-md font-semibold text-sm">Conversion Rate</button>
+                             <button class="kpi-btn bg-gray-700 text-gray-300 px-4 py-2 rounded-md font-semibold text-sm">Cost Per Lead</button>
+                             <button class="kpi-btn bg-gray-700 text-gray-300 px-4 py-2 rounded-md font-semibold text-sm">ROAS</button>
+                        </div>
+                        <div class="bg-gray-800 p-4 rounded-lg border border-gray-700">
+                             <h5 id="kpi-title" class="font-bold text-gray-200">Conversion Rate</h5>
+                             <p id="kpi-description" class="text-sm text-gray-400 mt-1">The percentage of users who take a desired action (e.g., fill out a form, make a purchase). A high conversion rate indicates effective messaging and user experience.</p>
+                        </div>
+                    </div>
+                    <div>
+                         <div class="chart-container" style="max-width: 600px; height: 320px;">
+                             <canvas id="kpiChart"></canvas>
+                         </div>
+                    </div>
+                 </div>
+            </div>
+        </section>
+    </main>
+    
+    <div id="gemini-modal" class="gemini-modal">
+        <div class="gemini-modal-content">
+            <span id="close-modal" class="absolute top-4 right-5 text-2xl text-gray-400 hover:text-white cursor-pointer font-bold">&times;</span>
+            <div id="gemini-output" class="text-gray-300 whitespace-pre-wrap"></div>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const apiKey = ""; 
+
+            async function callGeminiAPI(prompt, systemPrompt = "You are a world-class marketing strategist assistant.") {
+                const modal = document.getElementById('gemini-modal');
+                const outputDiv = document.getElementById('gemini-output');
+                modal.style.display = 'flex';
+                outputDiv.innerHTML = '<div class="loader"></div>';
+
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                
+                const payload = {
+                    contents: [{ parts: [{ text: prompt }] }],
+                    systemInstruction: {
+                        parts: [{ text: systemPrompt }]
+                    },
+                };
+
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    if (!response.ok) {
+                       throw new Error(`API Error: ${response.status} ${response.statusText}`);
+                    }
+
+                    const result = await response.json();
+                    const candidate = result.candidates?.[0];
+
+                    if (candidate && candidate.content?.parts?.[0]?.text) {
+                        outputDiv.innerText = candidate.content.parts[0].text;
+                    } else {
+                        outputDiv.innerText = 'Sorry, the response from the AI was empty or malformed. Please try again.';
+                        console.error('Unexpected API response structure:', result);
+                    }
+                } catch (error) {
+                    console.error('Error calling Gemini API:', error);
+                    outputDiv.innerText = `An error occurred. Please check the console for details. \n\n${error.message}`;
+                }
+            }
+            
+            document.getElementById('generate-strategy-btn').addEventListener('click', () => {
+                const product = document.getElementById('product-input').value;
+                const audience = document.getElementById('audience-input').value;
+                if (!product || !audience) {
+                    alert('Please describe your product and target audience.');
+                    return;
+                }
+                const prompt = `Generate three distinct marketing campaign ideas for the following:\n\nProduct/Service: ${product}\nTarget Audience: ${audience}\n\nFor each idea, provide:\n1. A catchy campaign title.\n2. The core concept or big idea.\n3. Two primary marketing channels to focus on.\n4. One example of a SMART goal.\n5. One key KPI to track.`;
+                callGeminiAPI(prompt);
+            });
+            
+            document.getElementById('generate-brief-btn').addEventListener('click', () => {
+                const goal = document.getElementById('brief-goal-input').value;
+                const role = document.getElementById('brief-role-select').value;
+                if (!goal) {
+                    alert('Please provide a campaign goal.');
+                    return;
+                }
+                const prompt = `Create a concise creative brief for a ${role}. \n\n**Campaign Goal:** ${goal}\n\n**The brief must include the following sections:**\n- **Objective:** What is the primary goal for this specific role?\n- **Key Message:** What is the single most important thing we want to communicate?\n- **Tone of Voice:** Describe the desired tone (e.g., professional, witty, inspiring).\n- **Key Deliverables:** List 3-4 specific assets this person needs to create.\n- **Deadline:** State a placeholder deadline.`;
+                callGeminiAPI(prompt);
+            });
+
+            document.getElementById('generate-tasks-btn').addEventListener('click', () => {
+                const activeTab = document.querySelector('#execution-tabs .tab.active');
+                const role = activeTab.dataset.role;
+                const existingTasksHTML = document.querySelector('#execution-content ul').innerHTML;
+                const existingTasks = existingTasksHTML.replace(/<li>/g, '- ').replace(/<\/li>/g, '\n');
+
+                const roleNameMap = {
+                    'seo': 'SEO & PPC Specialist',
+                    'content': 'Content Creator',
+                    'social': 'Social Media Executive'
+                }
+
+                const prompt = `I am a ${roleNameMap[role]}. For a new marketing campaign, my initial tasks are:\n${existingTasks}\n\nSuggest three more detailed or complementary tasks I could perform to enhance the campaign. Be specific and actionable.`;
+                callGeminiAPI(prompt, `You are an expert marketing manager providing guidance to your team.`);
+            });
+
+            document.getElementById('close-modal').addEventListener('click', () => {
+                document.getElementById('gemini-modal').style.display = 'none';
+            });
+
+            window.addEventListener('click', (event) => {
+                if (event.target == document.getElementById('gemini-modal')) {
+                    document.getElementById('gemini-modal').style.display = 'none';
+                }
+            });
+
+
+            const roleDetails = {
+                cmo: {
+                    title: 'Leadership (CMO / VP Marketing)',
+                    description: 'Sets the high-level vision and strategy for the entire marketing department. They align marketing goals with the company\'s overall business objectives, manage the total marketing budget, and lead the team of directors and managers.'
+                },
+                director: {
+                    title: 'Marketing Director',
+                    description: 'Oversees a major segment of the marketing department, like "Digital Marketing" or "Brand Marketing". They translate the CMO\'s vision into a more concrete strategy and are responsible for the performance of their entire segment.'
+                },
+                manager: {
+                    title: 'Marketing Manager',
+                    description: 'The operational hub. They plan, develop, and execute specific marketing campaigns. They manage projects, timelines, and budgets, and are responsible for delegating tasks to specialists and ensuring campaign goals are met.'
+                },
+                specialist: {
+                    title: 'Specialist / Executive',
+                    description: 'The hands-on experts and implementers. Each specialist focuses on a specific channel, such as SEO, Content Creation, Social Media, or Paid Advertising (PPC). They execute the day-to-day tasks that make a campaign successful.'
+                }
+            };
+
+            const roleCards = document.querySelectorAll('.role-card');
+            const roleTitle = document.getElementById('role-title');
+            const roleDescription = document.getElementById('role-description');
+
+            roleCards.forEach(card => {
+                card.addEventListener('click', () => {
+                    roleCards.forEach(c => c.classList.remove('active'));
+                    card.classList.add('active');
+                    const role = card.dataset.role;
+                    if (roleDetails[role]) {
+                        roleTitle.textContent = roleDetails[role].title;
+                        roleDescription.textContent = roleDetails[role].description;
+                    }
+                });
+            });
+
+            const processSteps = document.querySelectorAll('.process-step');
+            processSteps.forEach(step => {
+                step.addEventListener('click', () => {
+                    const wasActive = step.classList.contains('active');
+                    processSteps.forEach(s => s.classList.remove('active'));
+                    if (!wasActive) {
+                       step.classList.add('active');
+                    }
+                });
+            });
+            processSteps[0].click();
+
+            Chart.defaults.color = '#9ca3af';
+            Chart.defaults.font.family = "'Inter', sans-serif";
+
+            const budgetCtx = document.getElementById('budgetChart').getContext('2d');
+            new Chart(budgetCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Paid Search (PPC)', 'Content Marketing', 'SEO', 'Social Media', 'Email Marketing'],
+                    datasets: [{
+                        label: 'Budget Allocation',
+                        data: [30, 25, 20, 15, 10],
+                        backgroundColor: ['#0ea5e9', '#38bdf8', '#7dd3fc', '#bae6fd', '#e0f2fe'],
+                        borderColor: '#1a2233',
+                        borderWidth: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 15,
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#0c111d',
+                            titleColor: '#ffffff',
+                            bodyColor: '#d1d5db',
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.label}: ${context.raw}%`;
+                                }
+                            }
+                        }
+                    },
+                    cutout: '60%'
+                }
+            });
+
+            const executionTabs = document.querySelectorAll('#execution-tabs .tab');
+            const executionContent = document.getElementById('execution-content');
+            const executionData = {
+                seo: {
+                    title: 'SEO & PPC Specialist Tasks',
+                    tasks: [
+                        'Conduct keyword research to target high-intent search terms.',
+                        'Optimize website landing pages for search engines (On-Page SEO).',
+                        'Set up and manage Google Ads campaigns.',
+                        'Monitor campaign performance and adjust bids to maximize ROAS.',
+                        'Build high-quality backlinks to increase domain authority.'
+                    ]
+                },
+                content: {
+                    title: 'Content Creator Tasks',
+                    tasks: [
+                        'Write blog posts and articles based on the content calendar and SEO brief.',
+                        'Create scripts and produce video content for YouTube or social media.',
+                        'Design infographics and other visual assets.',
+                        'Collaborate with the SEO specialist to ensure content is optimized for search.',
+                        'Develop copy for landing pages and email newsletters.'
+                    ]
+                },
+                social: {
+                    title: 'Social Media Executive Tasks',
+                    tasks: [
+                        'Schedule and publish daily posts across relevant social media platforms.',
+                        'Engage with the community by responding to comments and messages.',
+                        'Create and manage paid social media advertising campaigns.',
+                        'Monitor social media trends and conversations related to the brand.',
+                        'Report on key metrics like engagement rate and follower growth.'
+                    ]
+                }
+            };
+
+            function updateExecutionContent(role) {
+                const data = executionData[role];
+                let contentHTML = `<h4 class="text-xl font-bold text-white mb-4">${data.title}</h4><ul class="space-y-3 list-disc list-inside text-gray-400">`;
+                data.tasks.forEach(task => {
+                    contentHTML += `<li>${task}</li>`;
+                });
+                contentHTML += `</ul>`;
+                executionContent.innerHTML = contentHTML;
+            }
+
+            executionTabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    executionTabs.forEach(t => {
+                        t.classList.remove('active');
+                        t.classList.add('bg-gray-800', 'text-gray-300')
+                    });
+                    tab.classList.add('active');
+                    tab.classList.remove('bg-gray-800', 'text-gray-300');
+                    updateExecutionContent(tab.dataset.role);
+                });
+            });
+
+            updateExecutionContent('seo');
+            
+            const kpiButtons = document.querySelectorAll('.kpi-btn');
+            const kpiTitle = document.getElementById('kpi-title');
+            const kpiDescription = document.getElementById('kpi-description');
+            
+            const kpiData = {
+                'Conversion Rate': {
+                    description: 'The percentage of users who take a desired action (e.g., fill out a form, make a purchase). A high conversion rate indicates effective messaging and user experience.',
+                    chartLabel: 'Conversion Rate (%)',
+                    data: [2.5, 3.1, 4.2, 3.8],
+                    color: '#38bdf8'
+                },
+                'Cost Per Lead': {
+                    description: 'The average cost to acquire one new lead. This helps measure the efficiency of lead generation campaigns. A lower CPL is generally better.',
+                    chartLabel: 'Cost Per Lead ($)',
+                    data: [50, 45, 38, 42],
+                    color: '#7dd3fc'
+                },
+                'ROAS': {
+                    description: 'Return On Ad Spend. This measures the gross revenue generated for every dollar spent on advertising. A ROAS of 4:1 means you earn $4 for every $1 spent.',
+                    chartLabel: 'ROAS (Ratio)',
+                    data: [3.5, 4.1, 5.2, 4.8],
+                    color: '#e0f2fe'
+                }
+            };
+            
+            const kpiCtx = document.getElementById('kpiChart').getContext('2d');
+            const kpiChart = new Chart(kpiCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Q1', 'Q2', 'Q3', 'Q4'],
+                    datasets: [{
+                        label: 'Conversion Rate (%)',
+                        data: kpiData['Conversion Rate'].data,
+                        backgroundColor: kpiData['Conversion Rate'].color,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { 
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0c111d',
+                            titleColor: '#ffffff',
+                            bodyColor: '#d1d5db',
+                        }
+                    },
+                    scales: {
+                        y: { 
+                            beginAtZero: true, 
+                            grid: { color: '#374151' },
+                            ticks: { color: '#9ca3af' }
+                        },
+                        x: { 
+                            grid: { display: false },
+                            ticks: { color: '#9ca3af' }
+                        }
+                    }
+                }
+            });
+
+            kpiButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    kpiButtons.forEach(btn => {
+                        btn.classList.remove('bg-[#38bdf8]', 'text-gray-900');
+                        btn.classList.add('bg-gray-700', 'text-gray-300');
+                    });
+                    button.classList.add('bg-[#38bdf8]', 'text-gray-900');
+                    button.classList.remove('bg-gray-700', 'text-gray-300');
+                    
+                    const kpi = button.textContent;
+                    const data = kpiData[kpi];
+                    
+                    kpiTitle.textContent = kpi;
+                    kpiDescription.textContent = data.description;
+                    
+                    kpiChart.data.datasets[0].label = data.chartLabel;
+                    kpiChart.data.datasets[0].data = data.data;
+                    kpiChart.data.datasets[0].backgroundColor = data.color;
+                    kpiChart.update();
+                });
+            });
+
+            const navLinks = document.querySelectorAll('.nav-link');
+            const sections = document.querySelectorAll('section');
+
+            const observerOptions = {
+                root: null,
+                rootMargin: '0px',
+                threshold: 0.4
+            };
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        navLinks.forEach(link => {
+                            link.classList.remove('active-nav');
+                            link.classList.add('inactive-nav');
+                            if (link.getAttribute('href').substring(1) === entry.target.id) {
+                                link.classList.add('active-nav');
+                                link.classList.remove('inactive-nav');
+                            }
+                        });
+                    }
+                });
+            }, observerOptions);
+
+            sections.forEach(section => {
+                observer.observe(section);
+            });
+            
+             navLinks.forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    document.querySelector(this.getAttribute('href')).scrollIntoView({
+                        behavior: 'smooth'
+                    });
+                });
+            });
+        });
+    </script>
+</body>
+</html>
+
